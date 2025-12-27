@@ -1,0 +1,110 @@
+<script>
+// Sidebar toggle
+const sidebar = document.getElementById("sidebar");
+const menuBtn = document.getElementById("menuBtn");
+menuBtn.addEventListener("click",()=>{sidebar.classList.toggle("active")});
+
+// تعريف العناصر المستخدمة في الصفحة
+const list = document.getElementById("list");
+const count = document.getElementById("count");
+const net = document.getElementById("net");
+const wr = document.getElementById("wr");
+const pf = document.getElementById("pf");
+
+const market = document.getElementById("market");
+const symbol = document.getElementById("symbol");
+const type = document.getElementById("type");
+const entry = document.getElementById("entry");
+const exit = document.getElementById("exit");
+const size = document.getElementById("size");
+
+// Sections
+const sections = {
+  "Dashboard": document.getElementById("dashboard-section"),
+  "Trades": document.getElementById("trades-section"),
+  "Calendar": document.getElementById("calendar-section"),
+  "Reports": document.getElementById("reports-section"),
+  "Settings": document.getElementById("settings-section")
+};
+
+// Sidebar links
+sidebar.querySelectorAll("a").forEach(link => {
+  link.addEventListener("click",(e)=>{
+    e.preventDefault();
+    const sectionName = link.textContent.trim();
+    Object.values(sections).forEach(sec => sec.style.display="none");
+    if(sections[sectionName]) sections[sectionName].style.display="block";
+    sidebar.classList.remove("active");
+  });
+});
+
+// Trading logic
+let trades = JSON.parse(localStorage.trades || "[]");
+const calendar = document.getElementById("calendar");
+const ctx = document.getElementById("chart").getContext("2d");
+
+const chart = new Chart(ctx,{
+  type: "bar",
+  data: { labels: [], datasets: [{ data: [], backgroundColor: [] }] },
+  options: {
+    plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:"#fff"}},y:{ticks:{color:"#fff"}}}
+  }
+});
+
+function render(){
+  let profit=0, loss=0, wins=0;
+  list.innerHTML=""; 
+  calendar.innerHTML="";
+
+  // إحصائيات يومية للتقويم
+  let dailyStats = {};
+  trades.forEach((t,i)=>{
+    t.pnl>=0 ? (profit+=t.pnl, wins++) : (loss+=-t.pnl);
+    list.innerHTML += `<tr class="${t.pnl>=0?'profit':'loss'}"><td>${t.market}</td><td>${t.symbol}</td><td>${t.pnl.toFixed(2)}</td></tr>`;
+
+    const day = i+1;
+    if(!dailyStats[day]) dailyStats[day]={count:0, pnl:0};
+    dailyStats[day].count++;
+    dailyStats[day].pnl += t.pnl;
+  });
+
+  // تحديث العدادات
+  count.textContent = trades.length;
+  net.textContent = (profit-loss).toFixed(2);
+  wr.textContent = trades.length ? (wins/trades.length*100).toFixed(1)+"%" : "0%";
+  pf.textContent = loss ? (profit/loss).toFixed(2) : profit.toFixed(2);
+
+  // رسم التقويم
+  const maxDay = Math.max(...Object.keys(dailyStats));
+  for(let i=1;i<=maxDay;i++){
+    const info = dailyStats[i] || {count:0, pnl:0};
+    const d = document.createElement("div");
+    d.className="day";
+    d.textContent = info.count; // عدد الصفقات
+    if(info.pnl>0) d.style.background="#10b981"; // أخضر ربح
+    else if(info.pnl<0) d.style.background="#ef4444"; // أحمر خسارة
+    else d.style.background="#f3f4f6"; // أبيض تعادل
+    d.style.border = "1px solid #27272a"; // حد للخانة
+    d.style.color = info.pnl===0 ? "#000" : "#fff"; // نص التعادل أسود
+    calendar.appendChild(d);
+  }
+
+  // تحديث الرسم البياني
+  chart.data.labels = trades.map((_,i)=>i+1);
+  chart.data.datasets[0].data = trades.map(t=>t.pnl);
+  chart.data.datasets[0].backgroundColor = trades.map(t=>t.pnl>0?"#10b981":t.pnl<0?"#ef4444":"#f3f4f6");
+  chart.update();
+}
+
+function addTrade(){
+  let e=+entry.value, x=+exit.value, s=+size.value;
+  if(!e||!x||!s) return;
+  let pnl = type.value==="buy" ? (x-e)*s : (e-x)*s;
+  trades.push({market:market.value, symbol:symbol.value, pnl});
+  localStorage.trades = JSON.stringify(trades);
+  render();
+}
+
+render();
+</script>
